@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Berks Html Editor ✅</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/themes/prism-tomorrow.min.css"/>
+<style>
+body {
+    margin:0;
+    font-family: 'Courier New', monospace;
+    background: linear-gradient(to right, #2c3e50, #34495e);
+    color:white;
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+}
+header {
+    padding:15px;
+    text-align:center;
+    font-size:2rem;
+    font-weight:bold;
+}
+#menu, #editorContainer { flex:1; display:flex; flex-direction:column; padding:10px; gap:10px; box-sizing:border-box;}
+button, select, input {
+    padding:10px 15px;
+    margin:5px;
+    font-size:14px;
+    border-radius:8px;
+    border:none;
+    cursor:pointer;
+    font-weight:bold;
+}
+#menu button { background:#1abc9c; color:#fff;}
+#editorButtons button { background:#3498db; color:#fff; }
+#notification { text-align:center; padding:5px; font-size:14px; color:yellow; min-height:20px;}
+#fileList { display:flex; flex-direction:column; gap:5px;}
+#editorContainer { display:none; flex-direction:column; }
+textarea {
+    width:100%;
+    border-radius:8px;
+    border:none;
+    resize:none;
+    padding:15px;
+    font-family:monospace;
+    font-size:14px;
+    background:#1e1e1e;
+    color:white;
+    overflow:auto;
+    min-height:150px;
+}
+/* Splitter */
+#splitter {
+    height:5px;
+    background:#888;
+    cursor:row-resize;
+    margin:5px 0;
+    border-radius:3px;
+}
+/* Preview iframe */
+#previewContainer { flex:1; display:none; margin-top:5px; }
+#previewFrame { width:100%; height:100%; border:2px solid #fff; border-radius:10px; }
+/* Mobile responsive */
+@media(max-width:768px){
+    header{font-size:1.5rem;}
+    button, select, input{padding:8px; font-size:12px;}
+}
+</style>
+</head>
+<body>
+
+<header>Berks Html Editor ✅</header>
+<div id="notification"></div>
+
+<div id="menu">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <input id="fileName" type="text" placeholder="File name">
+        <select id="fileType">
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="js">JS</option>
+        </select>
+        <button onclick="newFile()">New File</button>
+    </div>
+    <div id="fileList"></div>
+    <div style="text-align:center;"><button onclick="runAllCode()">Run</button></div>
+</div>
+
+<div id="editorContainer">
+    <textarea id="codeArea"></textarea>
+    <div id="splitter"></div>
+    <div id="previewContainer">
+        <iframe id="previewFrame"></iframe>
+    </div>
+    <div id="editorButtons" style="margin-top:5px;">
+        <button onclick="runAllCode()">Run</button>
+        <button onclick="saveCurrentFile()">Save</button>
+        <button onclick="deleteCurrentFile()">Delete</button>
+        <button onclick="backToMenu()">Back</button>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/components/prism-js.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/components/prism-css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.30.0/components/prism-markup.min.js"></script>
+
+<script>
+// File system
+let files = [];
+let currentFileIndex = null;
+const maxFiles = 10;
+
+// Load from localStorage
+if(localStorage.getItem('berksFiles')) {
+    files = JSON.parse(localStorage.getItem('berksFiles'));
+}
+
+function saveToStorage(){ localStorage.setItem('berksFiles', JSON.stringify(files)); }
+function showNotification(msg){ const notif = document.getElementById('notification'); notif.innerText=msg; setTimeout(()=>{notif.innerText='';},3000); }
+
+// New File
+function newFile(){
+    if(files.length >= maxFiles){ showNotification("Maximum 10 files allowed!"); return;}
+    const name = document.getElementById('fileName').value.trim();
+    const type = document.getElementById('fileType').value;
+    if(!name){ showNotification("Please enter a file name!"); return;}
+    if(files.some(f=>f.name===name && f.type===type)){ showNotification(`"${name}.${type}" already exists!`); return;}
+    files.push({name:name,type:type,content:''});
+    saveToStorage();
+    renderFileList();
+    showNotification(`"${name}.${type}" created.`);
+    document.getElementById('fileName').value='';
+}
+
+// Render file list
+function renderFileList(){
+    const list = document.getElementById('fileList');
+    list.innerHTML='';
+    files.forEach((file,index)=>{
+        const container=document.createElement('div');
+        container.style.display='flex';
+        container.style.gap='5px';
+        container.style.alignItems='center';
+        container.style.flexWrap='wrap';
+        const fileBtn=document.createElement('button');
+        fileBtn.innerText=file.name+'.'+file.type;
+        fileBtn.onclick=()=>openFile(index);
+        const deleteBtn=document.createElement('button');
+        deleteBtn.innerText='Delete';
+        deleteBtn.onclick=()=>{
+            files.splice(index,1);
+            saveToStorage();
+            showNotification(`"${file.name}.${file.type}" deleted.`);
+            renderFileList();
+            if(currentFileIndex===index) backToMenu();
+        };
+        container.appendChild(fileBtn);
+        container.appendChild(deleteBtn);
+        list.appendChild(container);
+    });
+}
+
+// Open file
+function openFile(index){
+    currentFileIndex=index;
+    document.getElementById('menu').style.display='none';
+    document.getElementById('editorContainer').style.display='flex';
+    document.getElementById('previewContainer').style.display='block';
+    document.getElementById('codeArea').value=files[index].content;
+}
+
+// Back to menu
+function backToMenu(){
+    document.getElementById('menu').style.display='flex';
+    document.getElementById('editorContainer').style.display='none';
+    document.getElementById('previewContainer').style.display='none';
+}
+
+// Save
+function saveCurrentFile(){
+    if(currentFileIndex!==null){
+        files[currentFileIndex].content=document.getElementById('codeArea').value;
+        saveToStorage();
+        showNotification(`"${files[currentFileIndex].name}.${files[currentFileIndex].type}" saved.`);
+        renderFileList();
+    }
+}
+
+// Delete
+function deleteCurrentFile(){
+    if(currentFileIndex!==null){
+        const file=files[currentFileIndex];
+        files.splice(currentFileIndex,1);
+        saveToStorage();
+        showNotification(`"${file.name}.${file.type}" deleted.`);
+        currentFileIndex=null;
+        renderFileList();
+        backToMenu();
+    }
+}
+
+// Run code in iframe
+function runAllCode(){
+    let html='', css='', js='';
+    files.forEach(file=>{
+        if(file.type==='html') html+=file.content;
+        if(file.type==='css') css+=`<style>${file.content}</style>`;
+        if(file.type==='js') js+=`<script>${file.content}<\/script>`;
+    });
+    const preview = document.getElementById('previewFrame');
+    preview.srcdoc = css + html + js;
+}
+
+// Draggable splitter
+const splitter = document.getElementById('splitter');
+let isDragging = false;
+splitter.addEventListener('mousedown',()=>{isDragging=true;});
+document.addEventListener('mouseup',()=>{isDragging=false;});
+document.addEventListener('mousemove',(e)=>{
+    if(!isDragging) return;
+    const editorContainer = document.getElementById('editorContainer');
+    const top = e.clientY - editorContainer.getBoundingClientRect().top;
+    const minHeight = 100;
+    const maxHeight = editorContainer.clientHeight - 100;
+    if(top>minHeight && top<maxHeight){
+        document.getElementById('codeArea').style.height = top + 'px';
+        document.getElementById('previewContainer').style.height = (editorContainer.clientHeight - top - splitter.offsetHeight - 50) + 'px';
+    }
+});
+
+// Initial render
+renderFileList();
+</script>
+
+</body>
+</html>
